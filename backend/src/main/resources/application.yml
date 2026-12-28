@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: funzzyame
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/funzzyame}
+    username: ${DATABASE_USERNAME:funzzyame}
+    password: ${DATABASE_PASSWORD:funzzyame}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+server:
+  port: ${PORT:8080}
