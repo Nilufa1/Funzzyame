@@ -7,7 +7,9 @@ spring:
     password: ${DATABASE_PASSWORD:funzzyame}
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
     open-in-view: false
+  flyway:
+    enabled: true
 server:
   port: ${PORT:8080}

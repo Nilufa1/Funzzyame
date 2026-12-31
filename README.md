@@ -40,3 +40,16 @@ mvn spring-boot:run
 ```
 
 The API listens on port `8080` by default. The game catalog is available at `/api/games`, and the health endpoint is `/api/health`.
+
+## Docker
+
+Build the backend jar with Maven 21, then start PostgreSQL and the backend:
+
+```bash
+cd backend
+mvn -DskipTests package
+cd ..
+docker compose up --build
+```
+
+PostgreSQL is available on port `5432`, and the backend is available on port `8080`.

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { NavLink, Route, Routes, useNavigate } from 'react-router-dom'
 import { Bell, ChevronRight, CircleUserRound, Flame, Home, LayoutGrid, Search, Trophy, Users } from 'lucide-react'
 import { VitaGame } from '../games/vita/VitaGame'
@@ -7,6 +8,7 @@ import { CsQuizGame } from '../games/cs-quiz/CsQuizGame'
 import { GenericGame } from '../games/GenericGame'
 
 export type GameInfo = { id: string; title: string; category: string; players: string; accent: string; icon: string; route: string }
+type GameCatalogItem = { id: string; title: string; category: string }
 
 export const games: GameInfo[] = [
   { id: 'block-blast', title: 'Block Blast', category: 'Puzzle', players: '12.4k', accent: '#8b5cf6', icon: '◆', route: '/games/block-blast' },
@@ -59,8 +61,45 @@ function GameCard({ game }: { game: GameInfo }) {
   )
 }
 
+function mergeCatalog(catalog: GameCatalogItem[]): GameInfo[] {
+  const catalogById = new Map(catalog.map(game => [game.id, game]))
+
+  return games
+    .map(game => {
+      const catalogItem = catalogById.get(game.id)
+      return catalogItem ? { ...game, title: catalogItem.title, category: catalogItem.category } : null
+    })
+    .filter((game): game is GameInfo => game !== null)
+}
+
+function useGameCatalog() {
+  const [catalog, setCatalog] = useState<GameInfo[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    fetch('/api/games', { signal: controller.signal })
+      .then(response => {
+        if (!response.ok) throw new Error(`Catalog request failed (${response.status})`)
+        return response.json() as Promise<GameCatalogItem[]>
+      })
+      .then(items => setCatalog(mergeCatalog(items)))
+      .catch(error => {
+        if (error instanceof DOMException && error.name === 'AbortError') return
+        setError(error instanceof Error ? error.message : 'Unable to load games')
+      })
+
+    return () => controller.abort()
+  }, [])
+
+  return { catalog, error }
+}
+
 function HomePage() {
   const navigate = useNavigate()
+  const { catalog, error } = useGameCatalog()
+  const popularGames = catalog?.slice(0, 5) ?? games.slice(0, 5)
   return <Layout><div className="page home-page">
     <section className="hero-banner">
       <div className="hero-copy"><span className="eyebrow">WEEKLY CHALLENGE</span><h1>Ready for a<br/><em>fun break?</em></h1><p>Jump into quick games, challenge friends, and climb the leaderboard.</p><button onClick={() => navigate('/games/vita')}>Play Vita <ChevronRight size={17}/></button></div>
@@ -68,7 +107,9 @@ function HomePage() {
     </section>
     <section className="section-block">
       <div className="section-heading"><div><span className="eyebrow">DISCOVER</span><h2>Popular games</h2></div><NavLink to="/games">View all <ChevronRight size={16}/></NavLink></div>
-      <div className="game-grid">{games.slice(0,5).map(game => <GameCard key={game.id} game={game}/>)}</div>
+      {error && <p className="catalog-error" role="alert">Catalog unavailable: {error}</p>}
+      {catalog === null && !error && <p className="catalog-loading" role="status">Loading games...</p>}
+      {catalog !== null && <div className="game-grid">{popularGames.map(game => <GameCard key={game.id} game={game}/>)}</div>}
     </section>
     <div className="lower-grid">
       <section className="continue-card"><div className="section-heading compact"><div><span className="eyebrow">CONTINUE</span><h2>Pick up where you left off</h2></div></div><div className="continue-row"><div className="continue-icon">🍊</div><div><strong>Vita</strong><span>Level 8 · 72% complete</span><div className="progress"><i/></div></div><button onClick={() => navigate('/games/vita')}>Continue</button></div></section>
@@ -78,7 +119,12 @@ function HomePage() {
 }
 
 function GamesPage() {
-  return <Layout><div className="page catalog-page"><div className="catalog-heading"><span className="eyebrow">EXPLORE</span><h1>All games</h1><p>Pick a challenge and start playing.</p></div><div className="game-grid catalog-grid">{games.map(game => <GameCard key={game.id} game={game}/>)}</div></div></Layout>
+  const { catalog, error } = useGameCatalog()
+  return <Layout><div className="page catalog-page"><div className="catalog-heading"><span className="eyebrow">EXPLORE</span><h1>All games</h1><p>Pick a challenge and start playing.</p></div>
+    {error && <p className="catalog-error" role="alert">Catalog unavailable: {error}</p>}
+    {catalog === null && !error && <p className="catalog-loading" role="status">Loading games...</p>}
+    {catalog !== null && <div className="game-grid catalog-grid">{catalog.map(game => <GameCard key={game.id} game={game}/>)}</div>}
+  </div></Layout>
 }
 
 function GamePage({ game }: { game: GameInfo }) {
